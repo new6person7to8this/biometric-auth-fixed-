@@ -1,0 +1,50 @@
+/* Password criteria styling */
+#password-criteria p {
+    font-size: 0.9em;
+    margin-bottom: 5px;
+    color: #6c757d; /* Default text color */
+    display: flex;
+    align-items: center;
+}
+
+#password-criteria p i {
+    margin-right: 8px;
+    font-size: 1.1em;
+}
+
+#password-criteria p.valid {
+    color: #28a745; /* Green for valid */
+}
+
+#password-criteria p.valid i {
+    color: #28a745;
+}
+
+#password-criteria p.invalid {
+    color: #dc3545; /* Red for invalid */
+}
+
+#password-criteria p.invalid i {
+    color: #dc3545;
+}
+
+/* Dark mode adjustments for password criteria */
+body.dark-theme #password-criteria p {
+    color: #adb5bd; /* Lighter grey for dark mode */
+}
+
+body.dark-theme #password-criteria p.valid {
+    color: #52b788; /* Dark mode green */
+}
+
+body.dark-theme #password-criteria p.valid i {
+    color: #52b788;
+}
+
+body.dark-theme #password-criteria p.invalid {
+    color: #ff6b6b; /* Dark mode red */
+}
+
+body.dark-theme #password-criteria p.invalid i {
+    color: #ff6b6b;
+}

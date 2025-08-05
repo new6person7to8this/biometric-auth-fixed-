@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify OTP</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+    :root {
+      --light-bg-gradient-start: #005bea;
+      --light-bg-gradient-end: #00c6fb;
+      --light-container-bg: rgba(255, 255, 255, 0.1);
+      --light-container-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+      --light-container-border: 1px solid rgba(255, 255, 255, 0.18);
+      --light-heading-color: #cce4ff;
+      --light-text-color: #cce4ff;
+      --light-input-bg: rgba(255, 255, 255, 0.25);
+      --light-input-focus-bg: rgba(255, 255, 255, 0.4);
+      --light-input-placeholder: #ddd;
+      --light-button-bg: #002f6c;
+      --light-button-hover-bg: #005bea;
+      --light-alert-bg: rgba(255, 255, 255, 0.2);
+      --light-alert-color: #fff;
+      --light-theme-toggle-bg: rgba(255, 255, 255, 0.3);
+      --light-theme-toggle-hover-bg: rgba(255, 255, 255, 0.6);
+      --light-theme-toggle-color: #fff;
+      --light-theme-toggle-hover-color: #005bea;
+
+      --dark-bg-gradient-start: #1a1a2e;
+      --dark-bg-gradient-end: #16213e;
+      --dark-container-bg: rgba(22, 33, 62, 0.8);
+      --dark-container-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.7);
+      --dark-container-border: 1px solid rgba(255, 255, 255, 0.1);
+      --dark-heading-color: #6dd5ed;
+      --dark-text-color: #e0e0e0;
+      --dark-input-bg: rgba(44, 57, 91, 0.5);
+      --dark-input-focus-bg: rgba(44, 57, 91, 0.7);
+      --dark-input-placeholder: #a0a0a0;
+      --dark-button-bg: #0f3460;
+      --dark-button-hover-bg: #1b263b;
+      --dark-alert-bg: rgba(44, 57, 91, 0.4);
+      --dark-alert-color: #e0e0e0;
+      --dark-theme-toggle-bg: rgba(62, 74, 97, 0.5);
+      --dark-theme-toggle-hover-bg: rgba(90, 98, 104, 0.7);
+      --dark-theme-toggle-color: #e0e0e0;
+      --dark-theme-toggle-hover-color: #6dd5ed;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      height: 100vh;
+      background: linear-gradient(135deg, var(--light-bg-gradient-start) 0%, var(--light-bg-gradient-end) 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+      color: var(--light-text-color);
+      transition: background 0.5s ease, color 0.5s ease;
+    }
+
+    /* Background shapes */
+    body::before,
+    body::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.6;
+      z-index: 0;
+      transition: background 0.5s ease, opacity 0.5s ease;
+    }
+
+    body::before {
+      width: 400px;
+      height: 400px;
+      background: var(--light-bg-gradient-end);
+      top: -100px;
+      left: -100px;
+    }
+
+    body::after {
+      width: 600px;
+      height: 600px;
+      background: var(--light-bg-gradient-start);
+      bottom: -150px;
+      right: -150px;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      background: var(--light-container-bg);
+      border-radius: 20px;
+      box-shadow: var(--light-container-shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: var(--light-container-border);
+      padding: 40px 50px;
+      width: 380px; /* Slightly wider container */
+      text-align: center;
+      transition: background 0.3s ease, box-shadow 0.3s ease, border 0.3s ease;
+    }
+
+    h3 {
+      color: var(--light-heading-color);
+      margin-bottom: 30px;
+      font-weight: 700; /* Bolder heading */
+      font-size: 2rem; /* Larger heading */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    h3 .fas {
+        margin-right: 10px;
+    }
+
+    p {
+      font-size: 1.05rem; /* Slightly larger text */
+      margin-bottom: 25px;
+      color: var(--light-text-color);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 15px 20px; /* More padding */
+      margin-bottom: 25px;
+      border: none;
+      border-radius: 12px; /* More rounded corners */
+      background: var(--light-input-bg);
+      color: #fff;
+      font-size: 1.1rem; /* Larger font size */
+      outline: none;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+      text-align: center; /* Center text in input */
+      letter-spacing: 2px; /* Space out OTP digits */
+    }
+
+    input::placeholder {
+      color: var(--light-input-placeholder);
+    }
+
+    input:focus {
+      background: var(--light-input-focus-bg);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3); /* Subtle glow on focus */
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      background-color: var(--light-button-bg);
+      color: #fff;
+      font-weight: 700; /* Bolder button text */
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: background-color 0.3s ease, transform 0.2s ease, box-shadow 0.3s ease;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    button:hover {
+      background-color: var(--light-button-hover-bg);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+    }
+
+    .alert {
+      margin-bottom: 20px;
+      padding: 12px;
+      border-radius: 10px;
+      background-color: var(--light-alert-bg);
+      color: var(--light-alert-color);
+      font-weight: 600;
+      font-size: 0.95rem;
+      backdrop-filter: blur(5px); /* Frosted effect for alerts */
+      -webkit-backdrop-filter: blur(5px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    #themeToggle {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: var(--light-theme-toggle-bg);
+      border: none;
+      border-radius: 50%;
+      width: 45px; /* Slightly larger */
+      height: 45px;
+      cursor: pointer;
+      color: var(--light-theme-toggle-color);
+      font-size: 22px; /* Larger icon */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: background 0.3s ease, color 0.3s ease, transform 0.2s ease;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    #themeToggle:hover {
+      background: var(--light-theme-toggle-hover-bg);
+      color: var(--light-theme-toggle-hover-color);
+      transform: scale(1.05);
+    }
+
+    /* Dark mode styles */
+    body.dark-theme {
+      background: linear-gradient(135deg, var(--dark-bg-gradient-start) 0%, var(--dark-bg-gradient-end) 100%) !important;
+      color: var(--dark-text-color) !important;
+    }
+
+    body.dark-theme::before {
+      background: var(--dark-bg-gradient-end) !important;
+      opacity: 0.7 !important;
+    }
+
+    body.dark-theme::after {
+      background: var(--dark-bg-gradient-start) !important;
+      opacity: 0.7 !important;
+    }
+
+    body.dark-theme .container {
+      background: var(--dark-container-bg) !important;
+      border: var(--dark-container-border) !important;
+      box-shadow: var(--dark-container-shadow) !important;
+    }
+
+    body.dark-theme h3 {
+      color: var(--dark-heading-color) !important;
+    }
+
+    body.dark-theme p {
+      color: var(--dark-text-color) !important;
+    }
+
+    body.dark-theme input[type="text"] {
+      background: var(--dark-input-bg) !important;
+      color: var(--dark-text-color) !important;
+    }
+
+    body.dark-theme input::placeholder {
+      color: var(--dark-input-placeholder) !important;
+    }
+
+    body.dark-theme input:focus {
+      background: var(--dark-input-focus-bg) !important;
+      box-shadow: 0 0 0 3px rgba(109, 213, 237, 0.3) !important;
+    }
+
+    body.dark-theme button {
+      background-color: var(--dark-button-bg) !important;
+      color: var(--dark-text-color) !important;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4) !important;
+    }
+
+    body.dark-theme button:hover {
+      background-color: var(--dark-button-hover-bg) !important;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.5) !important;
+    }
+
+    body.dark-theme .alert {
+      background-color: var(--dark-alert-bg) !important;
+      color: var(--dark-alert-color) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+
+    body.dark-theme #themeToggle {
+      background: var(--dark-theme-toggle-bg) !important;
+      color: var(--dark-theme-toggle-color) !important;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4) !important;
+    }
+
+    body.dark-theme #themeToggle:hover {
+      background: var(--dark-theme-toggle-hover-bg) !important;
+      color: var(--dark-theme-toggle-hover-color) !important;
+    }
+  </style>
+</head>
+<body>
+  <button id="themeToggle" aria-label="Toggle dark mode">🌙</button>
+  <div class="container">
+    <h3><i class="fas fa-shield-alt me-2"></i>Verify OTP</h3>
+    <p>A 6-digit OTP has been sent to your email. Please enter it below:</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    <form method="POST" action="/verify-otp">
+      <input type="text" id="otp" name="otp" placeholder="Enter 6-digit OTP" required maxlength="6" inputmode="numeric" pattern="[0-9]{6}" />
+      <button type="submit">Verify OTP</button>
+    </form>
+  </div>
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+
+    function updateToggleIcon() {
+      if (body.classList.contains('dark-theme')) {
+        themeToggle.innerHTML = '<i class="fas fa-sun"></i>'; // Sun icon for light mode
+      } else {
+        themeToggle.innerHTML = '<i class="fas fa-moon"></i>'; // Moon icon for dark mode
+      }
+    }
+
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('dark-theme');
+      if (body.classList.contains('dark-theme')) {
+        localStorage.setItem('theme', 'dark');
+      } else {
+        localStorage.setItem('theme', 'light');
+      }
+      updateToggleIcon();
+    });
+
+    // Initialize theme on page load
+    if (localStorage.getItem('theme') === 'dark' || 
+        (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      body.classList.add('dark-theme');
+    }
+    updateToggleIcon();
+  </script>
+</body>
+</html>

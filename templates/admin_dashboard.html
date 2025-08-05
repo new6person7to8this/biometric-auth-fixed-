@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --light-bg-body: #f0f2f5;
+            --light-bg-card: #ffffff;
+            --light-text-color: #343a40;
+            --light-heading-color: #007bff;
+            --light-border-color: #e0e0e0;
+            --light-shadow: 0 0.125rem 0.25rem rgba(0,0,0,.075);
+            --light-table-header-bg: #343a40;
+            --light-table-hover-bg: #f2f2f2;
+            --light-suspicious-bg: #ffdddd;
+
+            --dark-bg-body: #1a1a2e;
+            --dark-bg-card: #16213e;
+            --dark-text-color: #e0e0e0;
+            --dark-heading-color: #6dd5ed;
+            --dark-border-color: #3e4a61;
+            --dark-shadow: 0 0.125rem 0.25rem rgba(255,255,255,.1);
+            --dark-table-header-bg: #2c395b;
+            --dark-table-hover-bg: #2a3652;
+            --dark-suspicious-bg: #4a1c2a;
+        }
+
+        body {
+            padding: 2rem;
+            background-color: var(--light-bg-body);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            color: var(--light-text-color);
+        }
+        .suspicious {
+            background-color: var(--light-suspicious-bg);
+            font-weight: bold;
+        }
+        .container-fluid {
+            max-width: 1400px;
+        }
+        .card {
+            margin-bottom: 1.5rem;
+            border: none;
+            box-shadow: var(--light-shadow);
+            border-radius: 10px;
+            background-color: var(--light-bg-card);
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            max-height: 400px;
+        }
+        #loginChart {
+            width: 100% !important;
+            height: 100% !important;
+            max-height: 350px;
+        }
+        .card-title {
+            color: var(--light-heading-color);
+            font-weight: 600;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+        }
+        .table-responsive {
+            max-height: 600px;
+            overflow-y: auto;
+            border: 1px solid var(--light-border-color);
+            border-radius: 10px;
+            background-color: var(--light-bg-card);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .table-responsive::-webkit-scrollbar {
+            width: 8px;
+        }
+        .table-responsive::-webkit-scrollbar-track {
+            background: var(--light-bg-body);
+            border-radius: 10px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        .table {
+            margin-bottom: 0; /* Remove default table margin */
+        }
+        .table thead th {
+            background-color: var(--light-table-header-bg);
+            color: white;
+            border-bottom: none;
+            padding: 12px 15px;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        .table tbody tr:hover {
+            background-color: var(--light-table-hover-bg);
+        }
+        .table td {
+            padding: 10px 15px;
+            vertical-align: middle;
+            border-top: 1px solid var(--light-border-color);
+        }
+        .btn-logout {
+            background-color: #dc3545;
+            border-color: #dc3545;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+        }
+        .btn-logout:hover {
+            background-color: #c82333;
+            border-color: #bd2130;
+            transform: translateY(-2px);
+        }
+        .btn-add-users {
+            background-color: #28a745;
+            border-color: #28a745;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+        }
+        .btn-add-users:hover {
+            background-color: #218838;
+            border-color: #1e7e34;
+            transform: translateY(-2px);
+        }
+        .list-group-item {
+            background-color: transparent;
+            border-color: var(--light-border-color);
+            color: var(--light-text-color);
+            padding: 10px 15px;
+        }
+        .list-group-item:last-child {
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+        }
+        .list-group-item:first-child {
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .navbar {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .navbar-brand, .nav-link {
+            color: white !important;
+        }
+        .navbar-toggler-icon {
+            filter: invert(1);
+        }
+
+        /* Dark mode styles */
+        body.dark-theme {
+            background-color: var(--dark-bg-body) !important;
+            color: var(--dark-text-color) !important;
+        }
+        body.dark-theme .suspicious {
+            background-color: var(--dark-suspicious-bg) !important;
+        }
+        body.dark-theme .card {
+            background-color: var(--dark-bg-card) !important;
+            color: var(--dark-text-color) !important;
+            box-shadow: var(--dark-shadow) !important;
+        }
+        body.dark-theme .card-title {
+            color: var(--dark-heading-color) !important;
+        }
+        body.dark-theme .table-responsive {
+            background-color: var(--dark-bg-card) !important;
+            border-color: var(--dark-border-color) !important;
+        }
+        body.dark-theme .table-responsive::-webkit-scrollbar-track {
+            background: var(--dark-bg-body) !important;
+        }
+        body.dark-theme .table thead th {
+            background-color: var(--dark-table-header-bg) !important;
+            color: var(--dark-text-color) !important;
+        }
+        body.dark-theme .table tbody tr {
+            color: var(--dark-text-color) !important;
+        }
+        body.dark-theme .table tbody tr:hover {
+            background-color: var(--dark-table-hover-bg) !important;
+        }
+        body.dark-theme .table td {
+            border-top: 1px solid var(--dark-border-color) !important;
+        }
+        body.dark-theme .btn-logout {
+            background-color: #b02a37 !important;
+            border-color: #b02a37 !important;
+        }
+        body.dark-theme .btn-logout:hover {
+            background-color: #8a2026 !important;
+            border-color: #8a2026 !important;
+        }
+        body.dark-theme .btn-add-users {
+            background-color: #1c7430 !important;
+            border-color: #1c7430 !important;
+        }
+        body.dark-theme .btn-add-users:hover {
+            background-color: #155d27 !important;
+            border-color: #155d27 !important;
+        }
+        body.dark-theme .list-group-item {
+            border-color: var(--dark-border-color) !important;
+            color: var(--dark-text-color) !important;
+        }
+        body.dark-theme .navbar {
+            background-color: #16213e !important;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.6) !important;
+        }
+        body.dark-theme .navbar-brand,
+        body.dark-theme .nav-link {
+            color: #e0e0e0 !important;
+        }
+        body.dark-theme .nav-link:hover {
+            color: #6dd5ed !important;
+        }
+        body.dark-theme .btn-light {
+            background-color: #3e4a61 !important;
+            border-color: #3e4a61 !important;
+            color: #e0e0e0 !important;
+        }
+        body.dark-theme .btn-light:hover {
+            background-color: #5a6268 !important;
+            border-color: #5a6268 !important;
+        }
+        body.dark-theme .text-primary {
+            color: var(--dark-heading-color) !important;
+        }
+        body.dark-theme .text-secondary {
+            color: #a0a0a0 !important;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top" style="box-shadow: 0 2px 10px rgba(0,0,0,0.3); width: 100%;">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-fingerprint me-2"></i>BioAuth
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/login"><i class="fas fa-sign-in-alt me-1"></i> Login</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/register-user"><i class="fas fa-user-plus me-1"></i> Register</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/admin-login"><i class="fas fa-shield-alt me-1"></i> Admin</a>
+                    </li>
+                    <!-- Add Logout button to navbar -->
+                    <li class="nav-item">
+                        <form method="POST" action="/logout" class="d-inline">
+                            <button type="submit" class="btn btn-outline-light ms-3 logout-btn">Logout</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+            <button id="themeToggle" class="btn btn-light ms-3"><i class="fas fa-adjust"></i></button>
+        </div>
+    </nav>
+    <div class="container-fluid">
+        <h1 class="mb-4 text-center text-primary mt-5 pt-4"><i class="fas fa-tachometer-alt me-2"></i>Admin Dashboard</h1>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="text-secondary">Welcome, Admin!</h4>
+            <div>
+                <a href="/admin/add-users" class="btn btn-add-users me-2"><i class="fas fa-user-plus me-2"></i>Add Multiple Users</a>
+                <!-- Changed admin_logout to a POST form -->
+                <form method="POST" action="/admin_logout" class="d-inline">
+                    <button type="submit" class="btn btn-logout logout-btn"><i class="fas fa-sign-out-alt me-2"></i>Logout</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-chart-bar me-2"></i>Login Statistics</h5>
+                        <div class="chart-container">
+                            <canvas id="loginChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title"><i class="fas fa-info-circle me-2"></i>Quick Stats</h5>
+                        <ul class="list-group list-group-flush">
+                            <li class="list-group-item">Total Logins: <span class="fw-bold">{{ logs | length }}</span></li>
+                            <li class="list-group-item">Blocked Attempts: <span class="fw-bold text-danger">{{ logs | selectattr('status', 'equalto', 'Blocked') | list | length }}</span></li>
+                            <li class="list-group-item">Successful Logins: <span class="fw-bold text-success">{{ logs | selectattr('status', 'equalto', 'Success') | list | length }}</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="mt-5 mb-3 text-primary"><i class="fas fa-list-alt me-2"></i>Login Logs</h3>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} mt-3">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped mt-3">
+                <thead class="table-dark sticky-top">
+                    <tr>
+                        <th>Username</th>
+                        <th>Timestamp</th>
+                        <th>IP</th>
+                        <th>MAC</th>
+                        <th>Status</th>
+                        <th>Reason</th>
+                        <th>Country</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr class="{{ 'suspicious' if log[5] == 'Blocked' or 'VPN' in log[6] or 'Spoofing' in log[6] or 'Locked' in log[6] }}">
+                        <td>{{ log[1] }}</td> {# username #}
+                        <td>{{ log[2] }}</td> {# timestamp #}
+                        <td>{{ log[3] }}</td> {# ip #}
+                        <td>{{ log[4] }}</td> {# mac #}
+                        <td>{{ log[5] }}</td> {# status #}
+                        <td>{{ log[6] }}</td> {# reason #}
+                        <td>{{ log[7] }}</td> {# country #}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('loginChart');
+        const chartData = JSON.parse('{{ chart_data | safe }}');
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [{
+                    label: 'Login Attempts per Day',
+                    data: chartData.values,
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Number of Attempts',
+                            color: 'var(--light-text-color)'
+                        },
+                        ticks: {
+                            color: 'var(--light-text-color)'
+                        },
+                        grid: {
+                            color: 'var(--light-border-color)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Date',
+                            color: 'var(--light-text-color)'
+                        },
+                        ticks: {
+                            color: 'var(--light-text-color)'
+                        },
+                        grid: {
+                            color: 'var(--light-border-color)'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            color: 'var(--light-text-color)'
+                        }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            }
+        });
+
+        const themeToggle = document.getElementById('themeToggle');
+        // Check for saved theme preference or prefer dark mode
+        if (localStorage.getItem('theme') === 'dark' || 
+            (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.body.classList.add('dark-theme');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-theme');
+            // Save user preference
+            const isDark = document.body.classList.contains('dark-theme');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            
+            // Update chart colors based on theme
+            const chart = Chart.getChart('loginChart');
+            if (chart) {
+                const isDarkTheme = document.body.classList.contains('dark-theme');
+                chart.options.scales.y.title.color = isDarkTheme ? 'var(--dark-text-color)' : 'var(--light-text-color)';
+                chart.options.scales.y.ticks.color = isDarkTheme ? 'var(--dark-text-color)' : 'var(--light-text-color)';
+                chart.options.scales.y.grid.color = isDarkTheme ? 'var(--dark-border-color)' : 'var(--light-border-color)';
+                chart.options.scales.x.title.color = isDarkTheme ? 'var(--dark-text-color)' : 'var(--light-text-color)';
+                chart.options.scales.x.ticks.color = isDarkTheme ? 'var(--dark-text-color)' : 'var(--light-text-color)';
+                chart.options.scales.x.grid.color = isDarkTheme ? 'var(--dark-border-color)' : 'var(--light-border-color)';
+                chart.options.plugins.legend.labels.color = isDarkTheme ? 'var(--dark-text-color)' : 'var(--light-text-color)';
+                chart.update();
+            }
+        });
+
+        // Client-side logout check
+        document.addEventListener('DOMContentLoaded', () => {
+            const logoutButtons = document.querySelectorAll('.logout-btn');
+            logoutButtons.forEach(button => {
+                button.addEventListener('click', function(event) {
+                    // Check if the current path indicates a "logged out" state
+                    const currentPath = window.location.pathname;
+                    const publicPaths = ['/', '/login', '/register-user', '/admin-login', '/register-admin', '/verify-otp'];
+
+                    // If the current path is one of the public paths, assume not logged in
+                    if (publicPaths.includes(currentPath)) {
+                        event.preventDefault(); // Prevent form submission
+                        alert('You are not logged in. Please login first.');
+                        // Optionally, redirect to login page if not already there
+                        if (currentPath !== '/login' && currentPath !== '/admin-login') {
+                            window.location.href = '/login';
+                        }
+                    }
+                    // If not a public path, let the form submit (server will handle actual logout)
+                });
+            });
+        });
+    </script>
+</body>
+</html>
