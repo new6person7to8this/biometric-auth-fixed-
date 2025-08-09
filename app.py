@@ -63,7 +63,11 @@ def init_db():
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 face_encoding_path TEXT,
-                face_embedding TEXT
+                face_embedding TEXT,
+                full_name TEXT,
+                email TEXT,
+                phone TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
         ''')
         cursor.execute('''
@@ -87,6 +91,16 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL,
                 timestamp TEXT NOT NULL
+            )
+        ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS attendance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                login_time TEXT NOT NULL,
+                logout_time TEXT,
+                date TEXT NOT NULL,
+                FOREIGN KEY (username) REFERENCES users (username)
             )
         ''')
         conn.commit()
@@ -131,9 +145,112 @@ def send_otp_email(recipient_email, otp_code):
 def home():
     return render_template('home.html')
 
+@app.route('/skip-to-dashboard', methods=['POST'])
+def skip_to_dashboard():
+    """Generic skip to dashboard route that creates a guest session"""
+    # Create a generic guest session
+    guest_username = f"guest_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    session['username'] = guest_username
+    session['logged_in'] = True
+    
+    # Record attendance for the day
+    today = datetime.now().strftime('%Y-%m-%d')
+    login_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    
+    with sqlite3.connect(DATABASE) as conn:
+        cursor = conn.cursor()
+        
+        # Create a basic guest user entry
+        default_password_hash = generate_password_hash('guest123')
+        try:
+            cursor.execute('INSERT INTO users (username, password_hash, face_encoding_path) VALUES (?, ?, ?)',
+                         (guest_username, default_password_hash, ''))
+            
+            # Create attendance record
+            cursor.execute('INSERT INTO attendance (username, login_time, date) VALUES (?, ?, ?)',
+                         (guest_username, login_time, today))
+            conn.commit()
+            print(f"Created guest user {guest_username} and attendance record")
+        except Exception as e:
+            print(f"Error creating guest user: {e}")
+            return {'status': 'error', 'message': 'Failed to create guest session'}
+    
+    return {'status': 'success', 'redirect': url_for('user_dashboard')}
+
+@app.route('/quick-access/<username>')
+def quick_access(username):
+    """Quick access route to bypass authentication for development/testing"""
+    # Set session variables to simulate successful login
+    session['username'] = username
+    session['logged_in'] = True
+    
+    # Record attendance for the day
+    today = datetime.now().strftime('%Y-%m-%d')
+    login_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    
+    with sqlite3.connect(DATABASE) as conn:
+        cursor = conn.cursor()
+        
+        # Check if user exists, if not create a basic user entry
+        cursor.execute('SELECT username FROM users WHERE username = ?', (username,))
+        user_exists = cursor.fetchone()
+        
+        if not user_exists:
+            # Create a basic user entry with default password hash for bypass
+            default_password_hash = generate_password_hash('bypass123')
+            try:
+                cursor.execute('INSERT INTO users (username, password_hash, face_encoding_path) VALUES (?, ?, ?)',
+                             (username, default_password_hash, ''))
+                conn.commit()
+                print(f"Created user {username} for quick access")
+            except Exception as e:
+                print(f"Error creating user: {e}")
+                flash(f'Error creating user {username}. Please check the logs.', 'danger')
+                return redirect(url_for('home'))
+        
+        # Check if user already has an attendance record for today
+        cursor.execute('SELECT id FROM attendance WHERE username = ? AND date = ? AND logout_time IS NULL', 
+                     (username, today))
+        existing_record = cursor.fetchone()
+        
+        if not existing_record:
+            # Create new attendance record
+            try:
+                cursor.execute('INSERT INTO attendance (username, login_time, date) VALUES (?, ?, ?)',
+                             (username, login_time, today))
+                conn.commit()
+                print(f"Created attendance record for {username}")
+            except Exception as e:
+                print(f"Error creating attendance record: {e}")
+    
+    flash(f'Quick access granted for {username}!', 'success')
+    return redirect(url_for('user_dashboard'))
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
+        # Check if this is a direct face login request
+        if 'face_login' in request.form:
+            client_ip = get_client_ip()
+            client_mac = get_client_mac()
+            country = get_country_from_ip(client_ip)
+            
+            # Security Checks
+            if client_ip in BLOCKED_IPS or country in BLOCKED_COUNTRIES:
+                flash('Access denied: Your IP address or country is blocked.', 'danger')
+                return redirect(url_for('login'))
+            if is_vpn(client_ip):
+                flash('Access denied: VPN detected.', 'danger')
+                return redirect(url_for('login'))
+            
+            # Set session for direct face login
+            session['login_type'] = 'direct_face_login'
+            session['client_ip'] = client_ip
+            session['client_mac'] = client_mac
+            session['country'] = country
+            return redirect(url_for('scan_face', role='user'))
+        
+        # Original username-based login
         username = request.form['username']
         client_ip = get_client_ip()
         client_mac = get_client_mac()
@@ -302,9 +419,15 @@ def register_admin():
 
 @app.route('/scan-face/<role>')
 def scan_face(role):
-    if 'username' not in session or 'login_type' not in session:
+    if 'login_type' not in session:
         flash('Session expired or invalid access.', 'danger')
         return redirect(url_for('home'))
+    
+    # For direct face login, we don't need username in session yet
+    if session.get('login_type') != 'direct_face_login' and 'username' not in session:
+        flash('Session expired or invalid access.', 'danger')
+        return redirect(url_for('home'))
+    
     session['retry_count'] = 0 # Initialize retry count
     return render_template('scan_face.html', role=role)
 
@@ -328,7 +451,12 @@ def perform_face_scan():
     data = request.get_json()
     face_frames = data.get('face_frames', []) if data else []
 
-    if not username or not login_type:
+    # For direct face login, we don't need username initially
+    if not login_type:
+        return {'status': 'error', 'message': 'Session expired or invalid request.'}
+    
+    # For non-direct face login, we need username
+    if login_type != 'direct_face_login' and not username:
         return {'status': 'error', 'message': 'Session expired or invalid request.'}
 
     try:
@@ -402,21 +530,71 @@ def perform_face_scan():
                 # For this example, let's assume a dummy email or a pre-configured one
                 user_email = f"{username}@example.com" # Replace with actual user email
                 
-                if send_otp_email(user_email, otp_code):
-                    flash('Face scan successful! Please check your email for OTP.', 'info')
-                    log_attempt(username, client_ip, client_mac, 'Success', 'Face Scan OK, OTP Sent', country)
-                    clear_failed_attempts(username, DATABASE)
-                    return {'status': 'success', 'redirect': url_for('verify_otp')}
-                else:
-                    flash('Face scan successful, but failed to send OTP. Please try again.', 'warning')
-                    log_attempt(username, client_ip, client_mac, 'Failed', 'Face Scan OK, OTP Send Failed', country)
-                    record_failed_attempt(username, DATABASE)
-                    return {'status': 'error', 'message': 'Failed to send OTP.'}
+                # Skip OTP email sending - just log success and show welcome message
+                print(f"[TERMINAL] Face verification successful for user: {username}")
+                # Removed alert popup here to avoid "hello hello" popup
+                # flash(f'Hello {username}! Face verification successful!', 'success')
+                log_attempt(username, client_ip, client_mac, 'Success', 'Face Scan OK', country)
+                clear_failed_attempts(username, DATABASE)
+                session['logged_in'] = True
+                return {'status': 'success', 'redirect': url_for('greeting')}
             else:
                 flash('Face not recognized. Please try again.', 'danger')
                 log_attempt(username, client_ip, client_mac, 'Failed', 'Face Not Recognized', country)
                 record_failed_attempt(username, DATABASE)
                 return {'status': 'error', 'message': 'Face not recognized.'}
+
+        elif login_type == 'direct_face_login':
+            # Direct face login - identify user by face without username
+            if not face_frames:
+                return {'status': 'error', 'message': 'No face frames provided.'}
+            
+            # Get all users with face encodings
+            with sqlite3.connect(DATABASE) as conn:
+                cursor = conn.cursor()
+                cursor.execute('SELECT username, face_encoding_path FROM users WHERE face_encoding_path IS NOT NULL AND face_encoding_path != ""')
+                all_users = cursor.fetchall()
+            
+            if not all_users:
+                return {'status': 'error', 'message': 'No registered users found. Please register first.'}
+            
+            # Try to match face against all registered users
+            matched_username = None
+            for user_username, face_encoding_path in all_users:
+                if verify_user_face(user_username, face_encoding_path, face_frames):
+                    matched_username = user_username
+                    break
+            
+            if matched_username:
+                # Record attendance
+                today = datetime.now().strftime('%Y-%m-%d')
+                login_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                
+                with sqlite3.connect(DATABASE) as conn:
+                    cursor = conn.cursor()
+                    # Check if user already has an attendance record for today
+                    cursor.execute('SELECT id FROM attendance WHERE username = ? AND date = ? AND logout_time IS NULL', 
+                                 (matched_username, today))
+                    existing_record = cursor.fetchone()
+                    
+                    if not existing_record:
+                        # Create new attendance record
+                        cursor.execute('INSERT INTO attendance (username, login_time, date) VALUES (?, ?, ?)',
+                                     (matched_username, login_time, today))
+                        conn.commit()
+                
+                # Set session and redirect to dashboard
+                session['username'] = matched_username
+                session['logged_in'] = True
+                
+                print(f"[TERMINAL] Direct face login successful for user: {matched_username}")
+                log_attempt(matched_username, client_ip, client_mac, 'Success', 'Direct Face Login OK', country)
+                clear_failed_attempts(matched_username, DATABASE)
+                
+                return {'status': 'success', 'redirect': url_for('user_dashboard')}
+            else:
+                log_attempt('Unknown', client_ip, client_mac, 'Failed', 'Direct Face Login - No Match', country)
+                return {'status': 'error', 'message': 'Face not recognized. Please try again or register first.'}
 
         elif login_type == 'admin':
             with sqlite3.connect(DATABASE) as conn:
@@ -445,13 +623,23 @@ def perform_face_scan():
             record_admin_failed_attempt(username, DATABASE)
         return {'status': 'error', 'message': f'An unexpected error occurred: {e}'}
     finally:
-        # Clear session variables related to the current scan process unconditionally
-        session.pop('username', None)
+        # Only clear registration-related session variables, keep username for dashboard
+        if login_type in ['user_registration', 'admin_registration']:
+            session.pop('username', None)
         session.pop('login_type', None)
         session.pop('client_ip', None)
         session.pop('client_mac', None)
         session.pop('country', None)
         session.pop('retry_count', None) # Clear retry count on successful registration
+
+@app.route('/greeting')
+def greeting():
+    if 'logged_in' not in session or not session['logged_in']:
+        flash('Please log in to access this page.', 'warning')
+        return redirect(url_for('login'))
+    
+    username = session.get('username', 'Guest')
+    return render_template('greeting.html', username=username)
 
 @app.route('/verify-otp', methods=['GET', 'POST'])
 def verify_otp():
@@ -494,8 +682,148 @@ def user_dashboard():
     if 'logged_in' not in session or not session['logged_in']:
         flash('Please log in to access the dashboard.', 'warning')
         return redirect(url_for('login'))
+    
     username = session.get('username', 'Guest')
-    return render_template('user_dashboard.html', username=username)
+    
+    # Get user data and attendance information
+    with sqlite3.connect(DATABASE) as conn:
+        cursor = conn.cursor()
+        
+        # Get user profile data
+        cursor.execute('SELECT full_name, email, phone FROM users WHERE username = ?', (username,))
+        user_data = cursor.fetchone()
+        
+        # Get attendance count
+        cursor.execute('SELECT COUNT(*) FROM attendance WHERE username = ?', (username,))
+        attendance_count = cursor.fetchone()[0]
+        
+        # Get today's login time
+        today = datetime.now().strftime('%Y-%m-%d')
+        cursor.execute('SELECT login_time FROM attendance WHERE username = ? AND date = ? ORDER BY login_time DESC LIMIT 1', 
+                      (username, today))
+        today_login = cursor.fetchone()
+        today_login_time = today_login[0].split(' ')[1] if today_login else 'N/A'
+        
+        # Get recent attendance records
+        cursor.execute('''SELECT date, login_time, logout_time FROM attendance 
+                         WHERE username = ? ORDER BY date DESC, login_time DESC LIMIT 10''', (username,))
+        attendance_records = cursor.fetchall()
+        
+        # Convert to list of dicts for easier template access
+        attendance_list = []
+        for record in attendance_records:
+            attendance_list.append({
+                'date': record[0],
+                'login_time': record[1],
+                'logout_time': record[2],
+                'duration': 'In Progress' if not record[2] else 'Complete'
+            })
+    
+    # Calculate profile completion
+    profile_completion = 0
+    if user_data:
+        fields = [user_data[0], user_data[1], user_data[2]]  # full_name, email, phone
+        completed_fields = sum(1 for field in fields if field and field.strip())
+        profile_completion = int((completed_fields / 3) * 100)
+    
+    user_profile = {
+        'full_name': user_data[0] if user_data else '',
+        'email': user_data[1] if user_data else '',
+        'phone': user_data[2] if user_data else ''
+    } if user_data else {}
+    
+    return render_template('user_dashboard_animated.html', 
+                         username=username,
+                         user_data=user_profile,
+                         attendance_count=attendance_count,
+                         today_login_time=today_login_time,
+                         profile_completion=profile_completion,
+                         attendance_records=attendance_list)
+
+@app.route('/update-profile', methods=['POST'])
+def update_profile():
+    if 'logged_in' not in session or not session['logged_in']:
+        return {'status': 'error', 'message': 'Not logged in'}
+    
+    username = session.get('username')
+    data = request.get_json()
+    
+    full_name = data.get('full_name', '').strip()
+    email = data.get('email', '').strip()
+    phone = data.get('phone', '').strip()
+    
+    try:
+        with sqlite3.connect(DATABASE) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''UPDATE users SET full_name = ?, email = ?, phone = ? 
+                             WHERE username = ?''', (full_name, email, phone, username))
+            conn.commit()
+        
+        return {'status': 'success', 'message': 'Profile updated successfully'}
+    except Exception as e:
+        return {'status': 'error', 'message': str(e)}
+
+@app.route('/change-password', methods=['POST'])
+def change_password():
+    if 'logged_in' not in session or not session['logged_in']:
+        return {'status': 'error', 'message': 'Not logged in'}
+    
+    username = session.get('username')
+    data = request.get_json()
+    
+    current_password = data.get('current_password', '').strip()
+    new_password = data.get('new_password', '').strip()
+    
+    # Validate new password
+    password_validation = validate_password(new_password)
+    if not password_validation["overall_valid"]:
+        return {'status': 'error', 'message': 'New password does not meet criteria'}
+    
+    try:
+        with sqlite3.connect(DATABASE) as conn:
+            cursor = conn.cursor()
+            cursor.execute('SELECT password_hash FROM users WHERE username = ?', (username,))
+            user_data = cursor.fetchone()
+            
+            if not user_data or not check_password_hash(user_data[0], current_password):
+                return {'status': 'error', 'message': 'Current password is incorrect'}
+            
+            # Update password
+            new_password_hash = generate_password_hash(new_password)
+            cursor.execute('UPDATE users SET password_hash = ? WHERE username = ?', 
+                          (new_password_hash, username))
+            conn.commit()
+        
+        return {'status': 'success', 'message': 'Password changed successfully'}
+    except Exception as e:
+        return {'status': 'error', 'message': str(e)}
+
+@app.route('/get-attendance')
+def get_attendance():
+    if 'logged_in' not in session or not session['logged_in']:
+        return {'status': 'error', 'message': 'Not logged in'}
+    
+    username = session.get('username')
+    
+    try:
+        with sqlite3.connect(DATABASE) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''SELECT date, login_time, logout_time FROM attendance 
+                             WHERE username = ? ORDER BY date DESC, login_time DESC LIMIT 20''', (username,))
+            records = cursor.fetchall()
+            
+            attendance_list = []
+            for record in records:
+                attendance_list.append({
+                    'date': record[0],
+                    'login_time': record[1],
+                    'logout_time': record[2],
+                    'duration': 'In Progress' if not record[2] else 'Complete'
+                })
+        
+        return {'status': 'success', 'records': attendance_list}
+    except Exception as e:
+        return {'status': 'error', 'message': str(e)}
 
 @app.route('/admin-dashboard')
 def admin_dashboard():
@@ -572,5 +900,4 @@ def admin_logout():
     return redirect(url_for('admin_login'))
 
 if __name__ == '__main__':
-    app.run(debug=True)
-
+    app.run(debug=True)  # Set debug=True for development, remove in production

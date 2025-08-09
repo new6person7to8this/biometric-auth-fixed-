@@ -251,14 +251,29 @@
                     {% endfor %}
                 {% endif %}
             {% endwith %}
+            <!-- Direct Face Login Button -->
+            <form method="POST" action="/login" class="mb-3">
+                <input type="hidden" name="face_login" value="1">
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-camera me-2"></i>Login with Face Scan
+                    </button>
+                </div>
+            </form>
+            
+            <div class="text-center my-3">
+                <span class="text-muted">OR</span>
+            </div>
+            
+            <!-- Username-based Login -->
             <form method="POST" action="/login">
                 <div class="mb-4 text-start">
                     <label for="username" class="form-label">Enter Your Username</label>
                     <input type="text" class="form-control" name="username" id="username" required>
                 </div>
                 <div class="d-grid">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-camera me-2"></i>Start Face Scan
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fas fa-user me-2"></i>Login with Username + Face
                     </button>
                 </div>
             </form>

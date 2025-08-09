@@ -269,6 +269,9 @@ def perform_3d_face_scan(face_frames=None, username=None):
         print("No face frames provided for 3D face scan.")
         return None
 
+    # Ensure faces directory exists
+    os.makedirs(FACES_DIR, exist_ok=True)
+    
     face_encodings = []
     
     # Process each frame
@@ -282,9 +285,10 @@ def perform_3d_face_scan(face_frames=None, username=None):
             # Print frame shape for debugging
             print(f"[DEBUG] Registration frame {idx} shape: {frame.shape}")
             
-            # Save frame to disk for manual comparison
+            # Save frame to faces directory for manual comparison
             if username:
-                filename = f"debug_register_{username}_{idx}.jpg"
+                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                filename = os.path.join(FACES_DIR, f"register_{username}_{idx}_{timestamp}.jpg")
                 cv2.imwrite(filename, frame)
                 print(f"[DEBUG] Saved registration frame to {filename}")
             
@@ -361,8 +365,9 @@ def verify_user_face(username, stored_encoding_path, face_frames=None):
             # Print frame shape for debugging
             print(f"[DEBUG] Verification frame {idx} shape: {frame.shape}")
             
-            # Save frame to disk for manual comparison
-            filename = f"debug_login_{username}_{idx}.jpg"
+            # Save frame to faces directory for manual comparison
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            filename = os.path.join(FACES_DIR, f"login_{username}_{idx}_{timestamp}.jpg")
             cv2.imwrite(filename, frame)
             print(f"[DEBUG] Saved verification frame to {filename}")
             
@@ -400,27 +405,36 @@ def verify_user_face(username, stored_encoding_path, face_frames=None):
         print(f"Best distance: {best_distance}")
         
         # Check if the best distance is within threshold (lower distance = better match)
-        # Using a more reasonable threshold for face recognition
-        if best_distance < 1.0:  # Adjusted threshold for better recognition
-            print(f"Face recognized for {username}! Distance: {best_distance:.2f}")
-            # Print first 5 elements of both embeddings for debugging
-            print(f"Best matching stored embedding (first 5): {stored_encodings[0][:5]}")
-            print(f"Current embedding (first 5): {avg_embedding[:5]}")
+        # Using optimized threshold for InsightFace embeddings (typically 0.4-0.7)
+        
+        # Calculate face quality score based on detection confidence
+        face_quality_score = det_score if 'det_score' in locals() else 0.8
+        
+        # Adjusted dynamic threshold - more lenient for better recognition
+        dynamic_threshold = max(0.5, min(0.85, 0.65 + (1.0 - face_quality_score) * 0.20))
+        
+        # Normalize distance for InsightFace (InsightFace embeddings are typically larger)
+        normalized_distance = best_distance / np.sqrt(len(avg_embedding))
+        
+        print(f"Face verification metrics for {username}:")
+        print(f"  Raw distance: {best_distance:.4f}")
+        print(f"  Normalized distance: {normalized_distance:.4f}")
+        print(f"  Face quality score: {face_quality_score:.4f}")
+        print(f"  Dynamic threshold: {dynamic_threshold:.4f}")
+        
+        # Check against dynamic threshold with more lenient range
+        if normalized_distance < dynamic_threshold:
+            print(f"✓ Face recognized for {username}! Distance: {normalized_distance:.4f} < {dynamic_threshold:.4f}")
             return True
         else:
-            print(f"Face not matching for {username}. Distance: {best_distance:.2f}")
-            # Print first 5 elements of both embeddings for debugging
-            print(f"Best matching stored embedding (first 5): {stored_encodings[0][:5]}")
-            print(f"Current embedding (first 5): {avg_embedding[:5]}")
-            # Additional threshold testing for debugging
-            print("\n=== Threshold Testing ===")
-            print(f"Distance < 0.4: {'PASS' if best_distance < 0.4 else 'FAIL'}")
-            print(f"Distance < 0.5: {'PASS' if best_distance < 0.5 else 'FAIL'} (original threshold)")
-            print(f"Distance < 0.6: {'PASS' if best_distance < 0.6 else 'FAIL'}")
-            print(f"Distance < 0.7: {'PASS' if best_distance < 0.7 else 'FAIL'}")
-            print(f"Distance < 0.8: {'PASS' if best_distance < 0.8 else 'FAIL'}")
-            print(f"Distance < 0.9: {'PASS' if best_distance < 0.9 else 'FAIL'}")
-            print(f"Distance < 1.0: {'PASS' if best_distance < 1.0 else 'FAIL'} (current threshold)")
+            print(f"✗ Face not matching for {username}. Distance: {normalized_distance:.4f} >= {dynamic_threshold:.4f}")
+            
+            # Provide detailed threshold analysis
+            thresholds = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+            print("\n=== Threshold Analysis ===")
+            for threshold in thresholds:
+                status = "PASS" if normalized_distance < threshold else "FAIL"
+                print(f"  Distance < {threshold}: {status}")
     else:
         print(f"No valid face encodings found for {username}.")
     

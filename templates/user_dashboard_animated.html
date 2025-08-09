@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome {{ username }} - Face Scan Complete</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --light-bg-body: #f0f2f5;
+            --light-card-bg: #ffffff;
+            --light-text-color: #343a40;
+            --light-heading-color: #007bff;
+            --light-shadow: 0px 5px 15px rgba(0,0,0,0.1);
+            --light-border-color: #e0e0e0;
+
+            --dark-bg-body: #1a1a2e;
+            --dark-card-bg: #16213e;
+            --dark-text-color: #e0e0e0;
+            --dark-heading-color: #6dd5ed;
+            --dark-shadow: 0px 5px 15px rgba(0,0,0,0.3);
+            --dark-border-color: #3e4a61;
+        }
+
+        body {
+            background-color: var(--light-bg-body);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            color: var(--light-text-color);
+            padding-top: 76px;
+            overflow-x: hidden;
+        }
+
+        /* Face Scan Animation Styles */
+        .scan-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .scan-overlay.active {
+            opacity: 1;
+        }
+
+        .face-scanner {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            border: 3px solid #007bff;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .scanner-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #007bff, transparent);
+            animation: scan 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        .scan-text {
+            color: white;
+            font-size: 1.2rem;
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .greeting-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10000;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .greeting-text {
+            color: white;
+            font-size: 3rem;
+            font-weight: bold;
+            text-align: center;
+            animation: slideIn 2s ease-out;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        @keyframes slideIn {
+            0% {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            100% {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .fade-out {
+            animation: fadeOut 1s ease-in forwards;
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+        }
+
+        /* Main dashboard styles */
+        .navbar {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .card {
+            background: var(--light-card-bg);
+            border: 1px solid var(--light-border-color);
+            box-shadow: var(--light-shadow);
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0px 8px 25px rgba(0,0,0,0.15);
+        }
+        
+        .welcome-card {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            color: white;
+            border: none;
+        }
+        
+        /* Dark mode styles */
+        body.dark-theme {
+            background-color: var(--dark-bg-body) !important;
+            color: var(--dark-text-color) !important;
+        }
+        
+        body.dark-theme .card {
+            background-color: var(--dark-card-bg) !important;
+            border-color: var(--dark-border-color) !important;
+            box-shadow: var(--dark-shadow) !important;
+            color: var(--dark-text-color) !important;
+        }
+        
+        body.dark-theme .navbar {
+            background-color: #16213e !important;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.6) !important;
+        }
+        
+        body.dark-theme .navbar-brand,
+        body.dark-theme .nav-link {
+            color: #e0e0e0 !important;
+        }
+        
+        body.dark-theme .nav-link:hover {
+            color: #6dd5ed !important;
+        }
+        
+        body.dark-theme .btn-light {
+            background-color: #3e4a61 !important;
+            border-color: #3e4a61 !important;
+            color: #e0e0e0 !important;
+        }
+        
+        body.dark-theme .btn-light:hover {
+            background-color: #5a6268 !important;
+            border-color: #5a6268 !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Face Scan Animation Overlay -->
+    <div class="scan-overlay" id="scanOverlay">
+        <div class="face-scanner">
+            <div class="scanner-line"></div>
+        </div>
+        <div class="scan-text">
+            <i class="fas fa-camera me-2"></i>Scanning your face...
+        </div>
+    </div>
+
+    <!-- Animated Greeting -->
+    <div class="greeting-container" id="greetingContainer">
+        <div class="greeting-text">
+            Hello, <span id="usernameDisplay">{{ username }}</span>
+        </div>
+    </div>
+
+    <!-- Main Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-fingerprint me-2"></i>BioAuth
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-center">
+                    <li class="nav-item">
+                        <span class="navbar-text me-3">
+                            <i class="fas fa-user me-1"></i>{{ username }}
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <form method="POST" action="/logout" class="d-inline">
+                            <button type="submit" class="btn btn-outline-light btn-sm">
+                                <i class="fas fa-sign-out-alt me-1"></i>Logout
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+            <button id="themeToggle" class="btn btn-light ms-3"><i class="fas fa-adjust"></i></button>
+        </div>
+    </nav>
+
+    <!-- Main Dashboard Content -->
+    <div class="container mt-4" id="mainContent" style="opacity: 0;">
+        <!-- Welcome Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card welcome-card">
+                    <div class="card-body text-center py-4">    
+                        <h2><i class="fas fa-user-check me-2"></i>Welcome back, {{ username }}</h2>
+                        <p class="mb-0">Face recognition successful - Access granted</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <div class="stats-number">{{ attendance_count or 0 }}</div>
+                        <p class="text-muted mb-0">Total Logins</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <div class="stats-number">{{ today_login_time or 'N/A' }}</div>
+                        <p class="text-muted mb-0">Today's Login</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stats-card">
+                    <div class="card-body">
+                        <div class="stats-number">{{ profile_completion or '50' }}%</div>
+                        <p class="text-muted mb-0">Profile Complete</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="row">
+            <!-- Profile Management -->
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-user-edit me-2"></i>Profile Management</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="profileForm">
+                            <div class="mb-3">
+                                <label for="fullName" class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="fullName" value="{{ user_data.full_name or '' }}" placeholder="Enter your full name">
+                            </div>
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="email" value="{{ user_data.email or '' }}" placeholder="Enter your email">
+                            </div>
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone</label>
+                                <input type="tel" class="form-control" id="phone" value="{{ user_data.phone or '' }}" placeholder="Enter your phone number">
+                            </div>
+                            <button type="button" class="btn btn-primary" onclick="updateProfile()">
+                                <i class="fas fa-save me-2"></i>Update Profile
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Change Password -->
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-key me-2"></i>Change Password</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="passwordForm">
+                            <div class="mb-3">
+                                <label for="currentPassword" class="form-label">Current Password</label>
+                                <input type="password" class="form-control" id="currentPassword" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="newPassword" class="form-label">New Password</label>
+                                <input type="password" class="form-control" id="newPassword" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="confirmPassword" class="form-label">Confirm New Password</label>
+                                <input type="password" class="form-control" id="confirmPassword" required>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary" onclick="changePassword()">
+                                <i class="fas fa-lock me-2"></i>Change Password
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attendance History -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-calendar-check me-2"></i>Attendance History</h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadAttendance()">
+                            <i class="fas fa-refresh me-1"></i>Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Login Time</th>
+                                        <th>Logout Time</th>
+                                        <th>Duration</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendanceTableBody">
+                                    {% if attendance_records %}
+                                        {% for record in attendance_records %}
+                                        <tr>
+                                            <td>{{ record.date }}</td>
+                                            <td>{{ record.login_time.split(' ')[1] if record.login_time else 'N/A' }}</td>
+                                            <td>{{ record.logout_time.split(' ')[1] if record.logout_time else 'Active' }}</td>
+                                            <td>{{ record.duration or 'In Progress' }}</td>
+                                            <td>
+                                                {% if record.logout_time %}
+                                                    <span class="badge bg-success">Complete</span>
+                                                {% else %}
+                                                    <span class="badge bg-primary">Active</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted">No attendance records found</td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Animation sequence
+        document.addEventListener('DOMContentLoaded', function() {
+            const scanOverlay = document.getElementById('scanOverlay');
+            const greetingContainer = document.getElementById('greetingContainer');
+            const mainContent = document.getElementById('mainContent');
+            const usernameDisplay = document.getElementById('usernameDisplay');
+            
+            // Start animation sequence
+            setTimeout(() => {
+                scanOverlay.classList.add('active');
+            }, 500);
+            
+            // Hide scan overlay and show greeting
+            setTimeout(() => {
+                scanOverlay.classList.add('fade-out');
+                setTimeout(() => {
+                    scanOverlay.style.display = 'none';
+                    greetingContainer.style.opacity = '1';
+                }, 1000);
+            }, 3000);
+            
+            // Hide greeting and show main content
+            setTimeout(() => {
+                greetingContainer.classList.add('fade-out');
+                setTimeout(() => {
+                    greetingContainer.style.display = 'none';
+                    mainContent.style.opacity = '1';
+                }, 1000);
+            }, 5000);
+        });
+
+        // Theme toggle
+        const themeToggle = document.getElementById('themeToggle');
+        if (localStorage.getItem('theme') === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.body.classList.toggle('dark-theme');
+            const isDark = document.body.classList.contains('dark-theme');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        });
+
+        // Profile update function
+        function updateProfile() {
+            const fullName = document.getElementById('fullName').value;
+            const email = document.getElementById('email').value;
+            const phone = document.getElementById('phone').value;
+
+            fetch('/update-profile', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    full_name: fullName,
+                    email: email,
+                    phone: phone
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert('Profile updated successfully!');
+                } else {
+                    alert('Error updating profile: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Error updating profile: ' + error);
+            });
+        }
+
+        // Change password function
+        function changePassword() {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (newPassword !== confirmPassword) {
+                alert('New passwords do not match!');
+                return;
+            }
+
+            fetch('/change-password', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    current_password: currentPassword,
+                    new_password: newPassword
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert('Password changed successfully!');
+                    document.getElementById('passwordForm').reset();
+                } else {
+                    alert('Error changing password: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('Error changing password: ' + error);
+            });
+        }
+
+        // Load attendance function
+        function loadAttendance() {
+            fetch('/get-attendance')
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const tbody = document.getElementById('attendanceTableBody');
+                    tbody.innerHTML = '';
+                    
+                    if (data.records.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No attendance records found</td></tr>';
+                        return;
+                    }
+                    
+                    data.records.forEach(record => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${record.date}</td>
+                            <td>${record.login_time ? record.login_time.split(' ')[1] : 'N/A'}</td>
+                            <td>${record.logout_time ? record.logout_time.split(' ')[1] : 'Active'}</td>
+                            <td>${record.duration || 'In Progress'}</td>
+                            <td>
+                                ${record.logout_time ? 
+                                    '<span class="badge bg-success">Complete</span>' : 
+                                    '<span class="badge bg-primary">Active</span>'
+                                }
+                            </td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                }
+            })
+            .catch(error => {
+                console.error('Error loading attendance:', error);
+            });
+        }
+    </script>
+</body>
+</html>

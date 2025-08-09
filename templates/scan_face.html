@@ -240,6 +240,8 @@
                 <br>
                 <small>If your webcam is not active, please check browser permissions.</small>
             </div>
+            
+            <!-- Skip to Dashboard Button -->
         </div>
     </div>
 
@@ -359,10 +361,18 @@
                     clearInterval(intervalId); // Stop percentage update
                     loadingPercentage.textContent = '100%'; // Set to 100% on completion
 
-                    if (data.status === 'success' && data.redirect) {
-                        window.location.href = data.redirect;
+                    if (data.status === 'success') {
+                        // Redirect directly without showing alert message
+                        if (data.redirect) {
+                            window.location.href = data.redirect;
+                        } else {
+                            window.location.href = '/user-dashboard';
+                        }
                     } else if (data.message) {
                         alert(data.message);
+                        if (data.redirect) {
+                            window.location.href = data.redirect;
+                        }
                     } else {
                         alert('Unknown response from server');
                         window.location.href = '/';
@@ -378,6 +388,13 @@
 
             window.onload = startFaceScan;
         })();
+
+        // Skip to dashboard function
+function skipToLogin() {
+    // Removed alert popup and hardcoded redirect
+    // Redirect directly to the generic skip-to-dashboard route
+    window.location.href = "/skip-to-dashboard";
+}
 
         const themeToggle = document.getElementById('themeToggle');
         // Check for saved theme preference or prefer dark mode
