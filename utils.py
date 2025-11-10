@@ -407,11 +407,8 @@ def verify_user_face(username, stored_encoding_path, face_frames=None):
         # Check if the best distance is within threshold (lower distance = better match)
         # Using optimized threshold for InsightFace embeddings (typically 0.4-0.7)
         
-        # Calculate face quality score based on detection confidence
-        face_quality_score = det_score if 'det_score' in locals() else 0.8
-        
-        # Adjusted dynamic threshold - more lenient for better recognition
-        dynamic_threshold = max(0.5, min(0.85, 0.65 + (1.0 - face_quality_score) * 0.20))
+        # Standardized fixed threshold for consistent verification
+        threshold = 0.75
         
         # Normalize distance for InsightFace (InsightFace embeddings are typically larger)
         normalized_distance = best_distance / np.sqrt(len(avg_embedding))
@@ -419,22 +416,14 @@ def verify_user_face(username, stored_encoding_path, face_frames=None):
         print(f"Face verification metrics for {username}:")
         print(f"  Raw distance: {best_distance:.4f}")
         print(f"  Normalized distance: {normalized_distance:.4f}")
-        print(f"  Face quality score: {face_quality_score:.4f}")
-        print(f"  Dynamic threshold: {dynamic_threshold:.4f}")
+        print(f"  Threshold: {threshold:.4f}")
         
-        # Check against dynamic threshold with more lenient range
-        if normalized_distance < dynamic_threshold:
-            print(f"✓ Face recognized for {username}! Distance: {normalized_distance:.4f} < {dynamic_threshold:.4f}")
+        # Check against standardized threshold
+        if normalized_distance < threshold:
+            print(f"✓ Face verification successful for user: {username}")
             return True
         else:
-            print(f"✗ Face not matching for {username}. Distance: {normalized_distance:.4f} >= {dynamic_threshold:.4f}")
-            
-            # Provide detailed threshold analysis
-            thresholds = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
-            print("\n=== Threshold Analysis ===")
-            for threshold in thresholds:
-                status = "PASS" if normalized_distance < threshold else "FAIL"
-                print(f"  Distance < {threshold}: {status}")
+            print(f"✗ Face verification failed for user: {username}")
     else:
         print(f"No valid face encodings found for {username}.")
     
